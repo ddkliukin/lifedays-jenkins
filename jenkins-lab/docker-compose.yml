@@ -1,0 +1,58 @@
+name: lifedays-lab
+
+# Три "сервери" у вигляді контейнерів в одній мережі 192.168.56.0/24:
+#   vm1-jenkins  192.168.56.101  Jenkins controller (UI: http://localhost:8080)
+#   vm2-agent    192.168.56.102  Jenkins agent, label linux-python
+#   vm4-deploy   192.168.56.104  Deploy server: nginx + gunicorn (UI: http://localhost:8081)
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 192.168.56.0/24
+
+volumes:
+  jenkins_home:
+
+services:
+  jenkins:
+    build: ./jenkins
+    container_name: vm1-jenkins
+    hostname: vm1-jenkins
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-admin}
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - ./keys:/keys:ro
+    networks:
+      lab:
+        ipv4_address: 192.168.56.101
+    depends_on: [agent, deploy]
+
+  agent:
+    build: ./agent
+    container_name: vm2-agent
+    hostname: vm2-agent
+    environment:
+      JENKINS_AGENT_SSH_PUBKEY: ${AGENT_PUBKEY}
+    volumes:
+      - ./keys:/keys:ro
+    networks:
+      lab:
+        ipv4_address: 192.168.56.102
+
+  deploy:
+    build:
+      context: ..
+      dockerfile: jenkins-lab/deploy/Dockerfile
+    container_name: vm4-deploy
+    hostname: vm4-deploy
+    ports:
+      - "8081:80"
+    volumes:
+      - ./keys:/keys:ro
+    networks:
+      lab:
+        ipv4_address: 192.168.56.104

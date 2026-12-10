@@ -1,0 +1,18 @@
+#!/bin/bash
+# Мінімальний замінник systemctl для контейнера: підтримує restart/start/stop lifedays.service.
+# Запускає те саме, що ExecStart у config/lifedays.service.
+set -e
+cmd=${1:-}; unit=${2:-}
+[[ "$unit" == "lifedays.service" || "$unit" == "lifedays" ]] || { echo "unsupported unit: $unit" >&2; exit 1; }
+stop() { pkill -f 'gunicorn.*app:app' || true; sleep 1; }
+start() {
+  [[ -x /opt/lifedays/current/.venv/bin/gunicorn ]] || { echo "no release in /opt/lifedays/current" >&2; exit 1; }
+  runuser -u deploy -- bash -c 'cd /opt/lifedays/current && nohup .venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 app:app >>/tmp/lifedays.log 2>&1 &'
+  sleep 2
+}
+case "$cmd" in
+  restart) stop; start ;;
+  start) start ;;
+  stop) stop ;;
+  *) echo "unsupported command: $cmd" >&2; exit 1 ;;
+esac

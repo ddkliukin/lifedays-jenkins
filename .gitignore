@@ -5,3 +5,5 @@ dist/
 *.xml
 *.pem
 .env
+jenkins-lab/keys/
+jenkins-lab/.env

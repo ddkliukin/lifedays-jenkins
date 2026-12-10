@@ -1,0 +1,64 @@
+jenkins:
+  systemMessage: "LifeDays CI/CD: controller vm1 (192.168.56.101), agent vm2 (192.168.56.102), deploy vm4 (192.168.56.104)"
+  numExecutors: 0
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD:-admin}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  nodes:
+    - permanent:
+        name: vm2-agent
+        labelString: linux-python
+        numExecutors: 2
+        remoteFS: /home/jenkins/agent
+        retentionStrategy: always
+        launcher:
+          ssh:
+            host: 192.168.56.102
+            port: 22
+            credentialsId: agent-ssh
+            javaPath: /opt/java/openjdk/bin/java
+            sshHostKeyVerificationStrategy: nonVerifyingKeyVerificationStrategy
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: agent-ssh
+              username: jenkins
+              description: "SSH controller -> agent vm2"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:/keys/agent_key}"
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: deploy-ssh
+              username: deploy
+              description: "SSH agent -> deploy server vm4"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:/keys/deploy_key}"
+
+jobs:
+  - script: |
+      pipelineJob('lifedays') {
+        description('LifeDays: checkout -> tests -> package -> deploy -> smoke test')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/ddkliukin/lifedays-jenkins.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
